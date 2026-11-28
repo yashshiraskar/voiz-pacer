@@ -124,7 +124,7 @@ def test_multi_replica_scheduler_and_duplicate_ptp_guard():
     asyncio.run(go())
 
 
-def test_rate_limited_does_not_burn_attempts(monkeypatch=None):
+def test_rate_limited_does_not_burn_attempts():
     async def go():
         cfg = PacerConfig()
         clock = SimClock(datetime(2026, 11, 24, 10, 0, tzinfo=IST), speed=1000.0)
