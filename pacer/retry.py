@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 
 from .config import PacerConfig
 
-RETRYABLE = {"no_answer", "busy", "failed", "callback"}
+RETRYABLE = {"no_answer", "busy", "failed", "callback", "timeout"}
 TERMINAL = {"ptp", "refused"}
 
 
