@@ -31,11 +31,21 @@ class Scheduler:
 
     async def tick(self) -> int:
         now = self.clock.now()
+        recovered = await self.store.reap_expired_leases(now)
+        if recovered:
+            log.info("%s reaped %d expired borrower leases", self.name, recovered)
+
         if not within_calling_window(now, self.cfg):
             return 0
-        if self.queue.qsize() >= self.cfg.queue_high_watermark:
+
+        headroom = self.cfg.queue_high_watermark - self.queue.qsize()
+        if headroom <= 0:
             return 0
-        due = await self.store.fetch_due(now, self.cfg.max_attempts_per_day, self.cfg.batch_size)
+
+        limit = min(self.cfg.batch_size, headroom)
+        due = await self.store.claim_due(
+            now, self.cfg.max_attempts_per_day, limit, self.cfg.queue_lease_s
+        )
         for b in due:
             await self.queue.put(QueueItem(b.id, now))
         if due:
@@ -46,6 +56,8 @@ class Scheduler:
         while not stop.is_set():
             try:
                 await self.tick()
+            except asyncio.CancelledError:
+                raise
             except Exception:
                 log.exception("%s tick failed", self.name)
             await self.clock.sleep(self.cfg.scheduler_tick_s)
