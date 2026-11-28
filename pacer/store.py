@@ -346,3 +346,6 @@ class Store:
         return [
             dict(r) for r in self.db.execute("SELECT * FROM call_attempts").fetchall()
         ]
+    def close_connection(self) -> None:
+        """Close the underlying database connection during shutdown."""
+        self.db.close()

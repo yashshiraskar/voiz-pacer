@@ -6,6 +6,7 @@ queue and store are stand-ins for SQS and RDS.
 
 Handles graceful shutdown and exposes /healthz and /readyz endpoints.
 """
+
 import asyncio
 import logging
 import os
@@ -65,7 +66,10 @@ async def _health_server(
                     ).encode()
                 else:
                     status = "503 Service Unavailable"
-                    body = b'{"status":"unhealthy","database":"unavailable"}\n'
+                    body = (
+                        b'{"status":"unhealthy",'
+                        b'"database":"unavailable"}\n'
+                    )
 
             elif path == "/readyz":
                 if stop.is_set():
@@ -73,7 +77,10 @@ async def _health_server(
                     body = b'{"status":"draining"}\n'
                 elif not db_healthy:
                     status = "503 Service Unavailable"
-                    body = b'{"status":"not_ready","database":"unavailable"}\n'
+                    body = (
+                        b'{"status":"not_ready",'
+                        b'"database":"unavailable"}\n'
+                    )
                 else:
                     status = "200 OK"
                     body = (
@@ -264,8 +271,12 @@ async def serve() -> None:
             return_exceptions=True,
         )
 
+    # Close the health server.
     health_srv.close()
     await health_srv.wait_closed()
+
+    # Close the database connection after workers have finished.
+    store.close_connection()
 
     log.info(
         "shutdown complete (in_use=%d)",
