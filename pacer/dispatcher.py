@@ -251,14 +251,32 @@ class Dispatcher:
                 continue
 
             try:
+                # Shutdown may have started while this worker was waiting
+                # for an item. Do not start a new call in that situation.
+                if stop.is_set():
+                    await self.store.release_claim(
+                        item.borrower_id,
+                        self.clock.now() + timedelta(seconds=5),
+                    )
+                    log.info(
+                        "worker %d released queued borrower %s during shutdown",
+                        wid,
+                        item.borrower_id,
+                    )
+                    continue
+
+                # An already-running handle() is allowed to finish naturally.
                 await self.handle(item)
+
             except asyncio.CancelledError:
                 raise
+
             except Exception:
                 log.exception(
                     "worker %d: unhandled error for borrower %s",
                     wid,
                     item.borrower_id,
                 )
+
             finally:
                 self.queue.task_done()

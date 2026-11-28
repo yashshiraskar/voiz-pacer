@@ -4,7 +4,8 @@
 Wires the same components as the simulator. In production, the in-memory
 queue and store are stand-ins for SQS and RDS.
 
-Handles graceful shutdown and exposes /healthz and /readyz endpoints.
+Handles graceful shutdown, ECS task scale-in protection,
+and /healthz and /readyz endpoints.
 """
 
 import asyncio
@@ -20,6 +21,7 @@ from .logging_utils import setup_logging
 from .scheduler import Scheduler
 from .slots import SlotPool
 from .store import Store
+from .task_protection import TaskProtection
 from .telephony import MockTelephony
 
 log = logging.getLogger("pacer.main")
@@ -199,6 +201,13 @@ async def serve() -> None:
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
 
+    # ECS task scale-in protection monitor.
+    task_protection = TaskProtection(slots)
+
+    protection_task = asyncio.create_task(
+        task_protection.run(stop)
+    )
+
     _install_signal_handlers(
         loop,
         stop,
@@ -268,6 +277,23 @@ async def serve() -> None:
 
         await asyncio.gather(
             *worker_tasks,
+            return_exceptions=True,
+        )
+
+    # Wait for the protection monitor to observe that active calls
+    # have finished and disable protection.
+    try:
+        await asyncio.wait_for(
+            protection_task,
+            timeout=15,
+        )
+    except asyncio.TimeoutError:
+        log.warning(
+            "task protection monitor did not finish within 15 seconds"
+        )
+        protection_task.cancel()
+        await asyncio.gather(
+            protection_task,
             return_exceptions=True,
         )
 
