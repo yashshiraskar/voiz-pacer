@@ -50,7 +50,17 @@
 - **Fix:** I revised the monitoring logic to keep protection enabled while shutdown is in progress and active slots remain occupied. Protection is disabled only when draining is complete and no calls remain in progress. I also added protection refresh handling.
 - **Verification:** The test suite passed with 14 tests after the task-protection module changes. Full integration with the main application shutdown lifecycle still requires verification.
 
-## 4. Final Experience and Learning
+## 4. AI Usage and Validation
+
+During development, I used AI to help review code, identify possible issues, and suggest implementation approaches. However, I did not accept every suggestion blindly.
+
+For example, AI initially suggested acquiring a rate-limit permit before claiming a borrower. I identified that duplicate queue items could unnecessarily consume vendor tokens. I corrected the execution order and added cancellation cleanup.
+
+Another issue was in the ECS task-protection logic. The initial implementation could disable protection as soon as shutdown started, even when calls were still active. I changed it so protection remains enabled until the in-flight calls have drained.
+
+These examples demonstrated that AI is useful for speeding up development, but engineering decisions still require code review, understanding edge cases, and testing.
+
+## 5. Final Experience and Learning
 
 Using AI during this assessment was helpful for understanding a large codebase, identifying possible root causes, comparing implementation approaches, and reviewing infrastructure design. It reduced the time spent researching unfamiliar areas and helped me explore problems involving concurrency, distributed processing, rate limiting, and cloud infrastructure.
 
