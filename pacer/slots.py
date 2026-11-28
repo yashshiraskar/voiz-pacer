@@ -4,24 +4,32 @@ import asyncio
 
 class SlotPool:
     def __init__(self, capacity: int):
+        if capacity < 1:
+            raise ValueError("capacity must be at least 1")
+
         self.capacity = capacity
         self.in_use = 0
-        self._cond = asyncio.Condition()
+        self._semaphore = asyncio.Semaphore(capacity)
 
     @property
     def free(self) -> int:
         return self.capacity - self.in_use
 
     async def acquire(self) -> None:
-        async with self._cond:
-            while self.in_use >= self.capacity:
-                await self._cond.wait()
-            self.in_use += 1
+        await self._semaphore.acquire()
+        self.in_use += 1
 
     def release(self) -> None:
-        self.in_use -= 1
-        asyncio.get_event_loop().create_task(self._notify())
+        if self.in_use <= 0:
+            raise RuntimeError("cannot release a slot that is not acquired")
 
-    async def _notify(self) -> None:
-        async with self._cond:
-            self._cond.notify()
+        self.in_use -= 1
+        self._semaphore.release()
+
+    async def __aenter__(self):
+        await self.acquire()
+        return self
+
+    async def __aexit__(self, exc_type, exc_value, traceback):
+        self.release()
+        return False
