@@ -178,40 +178,80 @@ class Store:
                 (next_at.isoformat(), borrower_id),
             )
 
-    async def reap_expired_leases(self, now: datetime) -> int:
-        """Recover borrowers stranded in 'queued' or 'in_progress' after pod crash/drop."""
+    async def reap_expired_leases(
+        self, now: datetime, max_attempts: int = 3
+    ) -> int:
+        """Recover expired leases without retrying borrowers at their attempt cap."""
         await self._rt()
         now_iso = now.isoformat()
         recovered = 0
 
         with self.db:
+            # Recover expired queued borrowers.
+            # Borrowers at the attempt cap are marked done.
             cur_q = self.db.execute(
-                "UPDATE borrowers SET status = 'pending', lease_expires_at = NULL"
-                " WHERE status = 'queued' AND lease_expires_at IS NOT NULL AND lease_expires_at <= ?",
-                (now_iso,),
+                """
+                UPDATE borrowers
+                SET status = CASE
+                        WHEN attempts >= ? THEN 'done'
+                        ELSE 'pending'
+                    END,
+                    last_outcome = CASE
+                        WHEN attempts >= ? THEN 'attempt_cap_reached'
+                        ELSE last_outcome
+                    END,
+                    lease_expires_at = NULL
+                WHERE status = 'queued'
+                  AND lease_expires_at IS NOT NULL
+                  AND lease_expires_at <= ?
+                """,
+                (max_attempts, max_attempts, now_iso),
             )
             recovered += cur_q.rowcount
 
+            # Find expired in-progress borrowers.
             expired_ip = self.db.execute(
-                "SELECT id FROM borrowers WHERE status = 'in_progress'"
-                " AND lease_expires_at IS NOT NULL AND lease_expires_at <= ?",
+                """
+                SELECT id
+                FROM borrowers
+                WHERE status = 'in_progress'
+                  AND lease_expires_at IS NOT NULL
+                  AND lease_expires_at <= ?
+                """,
                 (now_iso,),
             ).fetchall()
 
             if expired_ip:
-                ids = [r["id"] for r in expired_ip]
+                ids = [row["id"] for row in expired_ip]
                 placeholders = ",".join("?" for _ in ids)
 
+                # Close any unfinished call-attempt records.
                 self.db.execute(
-                    f"UPDATE call_attempts SET ended_at = ?, outcome = 'lease_expired'"
-                    f" WHERE borrower_id IN ({placeholders}) AND ended_at IS NULL",
+                    f"""
+                    UPDATE call_attempts
+                    SET ended_at = ?, outcome = 'lease_expired'
+                    WHERE borrower_id IN ({placeholders})
+                      AND ended_at IS NULL
+                    """,
                     [now_iso, *ids],
                 )
 
+                # Retry only borrowers who still have attempts remaining.
                 cur_ip = self.db.execute(
-                    f"UPDATE borrowers SET status = 'pending', lease_expires_at = NULL,"
-                    f" last_outcome = 'lease_expired' WHERE id IN ({placeholders})",
-                    ids,
+                    f"""
+                    UPDATE borrowers
+                    SET status = CASE
+                            WHEN attempts >= ? THEN 'done'
+                            ELSE 'pending'
+                        END,
+                        last_outcome = CASE
+                            WHEN attempts >= ? THEN 'attempt_cap_reached'
+                            ELSE 'lease_expired'
+                        END,
+                        lease_expires_at = NULL
+                    WHERE id IN ({placeholders})
+                    """,
+                    [max_attempts, max_attempts, *ids],
                 )
                 recovered += cur_ip.rowcount
 
