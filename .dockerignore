@@ -1,48 +1,15 @@
 
-# Environment variables and secrets
 .env
 .env.*
-!.env.example
-
-# Git metadata
 .git
-.gitignore
-
-# Python virtual environments
-.venv/
-venv/
-env/
-
-# Python cache and compiled files
+.venv
 __pycache__/
-*.py[cod]
-*.pyo
-
-# Test and coverage artifacts
-.pytest_cache/
-.coverage
-htmlcov/
-
-# Logs
+*.pyc
+infra/
+tests/
+sim/
 logs/
-*.log
-
-# Local reports and generated output
-reports/
 out/
-
-# Terraform state and local data
-*.tfstate
-*.tfstate.*
-.terraform/
-*.tfplan
-
-# IDE and operating system files
-.vscode/
-.idea/
-.DS_Store
-Thumbs.db
-
-# Temporary files
-*.tmp
-*.bak
+plans/
+*.md
+*.pdf
