@@ -81,10 +81,13 @@ class Dispatcher:
                 )
                 raise
 
-            # The limiter may have waited long enough to cross 19:00.
-            # Release the claim without incrementing attempts.
+            # Apply a 5-second safety margin to prevent calls
+            # from spilling beyond the 19:00 calling-window cutoff.
             now = self.clock.now()
-            if not within_calling_window(now, self.cfg):
+            if not within_calling_window(
+                now + timedelta(seconds=5),
+                self.cfg,
+            ):
                 await self.store.release_claim(
                     b.id,
                     next_window_start(now, self.cfg),
