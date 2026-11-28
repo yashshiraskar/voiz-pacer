@@ -120,14 +120,14 @@ resource "aws_db_instance" "pacer" {
   parameter_group_name          = aws_db_parameter_group.pacer_pg16.name
   vpc_security_group_ids        = [aws_security_group.db.id]
 
-  publicly_accessible     = false
-  multi_az                = true
-  storage_encrypted       = true
-  kms_key_id              = aws_kms_key.pacer.arn
-  backup_retention_period = 14
-  skip_final_snapshot     = false
+  publicly_accessible       = false
+  multi_az                  = true
+  storage_encrypted         = true
+  kms_key_id                = aws_kms_key.pacer.arn
+  backup_retention_period   = 14
+  skip_final_snapshot       = false
   final_snapshot_identifier = "voiz-pacer-db-final"
-  deletion_protection     = true
+  deletion_protection       = true
 }
 
 # ---------------------------------------------------------------- CloudWatch Logs
@@ -166,8 +166,8 @@ resource "aws_iam_role_policy" "execution_secrets" {
     Version = "2012-10-17"
     Statement = [
       {
-        Effect   = "Allow"
-        Action   = ["secretsmanager:GetSecretValue"]
+        Effect = "Allow"
+        Action = ["secretsmanager:GetSecretValue"]
         Resource = [
           var.vendor_api_key_secret_arn,
           aws_db_instance.pacer.master_user_secret[0].secret_arn,
@@ -247,7 +247,7 @@ resource "aws_ecs_task_definition" "pacer" {
     stopTimeout            = 120 # Max supported by Fargate; pair with task protection for 10m calls
 
     environment = [
-      { name = "MAX_CONCURRENCY", value = "20" }, # 2 tasks x 20 = 40 trunk channels
+      { name = "MAX_CONCURRENCY", value = "20" },    # 2 tasks x 20 = 40 trunk channels
       { name = "RATE_LIMIT_PER_MIN", value = "15" }, # 2 tasks x 15 = 30/min until Redis added
       { name = "RUN_SCHEDULER", value = "true" },
       { name = "DB_HOST", value = aws_db_instance.pacer.address },
