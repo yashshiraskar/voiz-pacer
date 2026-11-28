@@ -1,0 +1,46 @@
+{
+  "borrowers": 8000,
+  "dials_placed": 2172,
+  "vendor_429s": 777,
+  "reached_rpc": 564,
+  "ptp_borrowers": 242,
+  "never_dialed": 7200,
+  "status_counts": {
+    "pending": 7331,
+    "done": 629,
+    "in_progress": 40
+  },
+  "stuck_in_progress": 40,
+  "dup_dials_within_10min": 77,
+  "dials_after_ptp": 263,
+  "borrowers_over_attempt_cap": 195,
+  "out_of_window_dials": 0,
+  "latest_dial": "2026-11-24 15:32:28.467960+05:30",
+  "attempts_burned_without_dial": 175,
+  "dials_per_hour": {
+    "8": 846,
+    "9": 456,
+    "10": 320,
+    "11": 248,
+    "12": 138,
+    "13": 93,
+    "14": 57,
+    "15": 14
+  },
+  "max_queue_depth_per_hour": {
+    "7": 0,
+    "8": 676,
+    "9": 686,
+    "10": 685,
+    "11": 683,
+    "12": 616,
+    "13": 482,
+    "14": 384,
+    "15": 323,
+    "16": 309,
+    "17": 309,
+    "18": 309,
+    "19": 309
+  },
+  "log_lines_with_phone_numbers": 5081
+}
